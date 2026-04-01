@@ -1,0 +1,288 @@
+{
+  "name": "CV generator",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        -112
+      ],
+      "id": "dab9fbab-4ddc-4d09-8738-b95bbf5de489",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "be97cdce-6a05-4773-be28-45f58c82965a",
+              "name": "cv_index",
+              "value": 25,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -112,
+        -112
+      ],
+      "id": "df4b441d-62cd-45b8-a70c-217ab578968f",
+      "name": "Set Candidate Index "
+    },
+    {
+      "parameters": {
+        "jsCode": "const roles = [\n  \"Software Engineer\",\n  \"Data Scientist\",\n  \"ML Engineer\",\n  \"DevOps Engineer\",\n  \"QA Engineer\",\n  \"Product Manager\",\n  \"Business Analyst\",\n  \"UI/UX Designer\",\n  \"AI Automation Engineer\"\n];\n\nconst seniorities = [\"Junior\", \"Mid-level\", \"Senior\"];\n\nconst locations = [\n  \"Barcelona, Spain\",\n  \"Madrid, Spain\",\n  \"Valencia, Spain\",\n  \"Lisbon, Portugal\",\n  \"Berlin, Germany\",\n  \"Paris, France\",\n  \"Amsterdam, Netherlands\"\n];\n\nconst languageSets = [\n  [\"English\", \"Spanish\"],\n  [\"English\", \"Spanish\", \"Catalan\"],\n  [\"English\", \"French\"],\n  [\"English\", \"German\"],\n  [\"English\", \"Portuguese\"],\n  [\"English\", \"Italian\"],\n  [\"English\"]\n];\n\nconst targetSkills = {\n  \"Software Engineer\": [\"Python\", \"JavaScript\", \"React\", \"Node.js\", \"Docker\", \"PostgreSQL\"],\n  \"Data Scientist\": [\"Python\", \"Pandas\", \"SQL\", \"scikit-learn\", \"Tableau\", \"Statistics\"],\n  \"ML Engineer\": [\"Python\", \"PyTorch\", \"TensorFlow\", \"Docker\", \"Kubernetes\", \"AWS\"],\n  \"DevOps Engineer\": [\"AWS\", \"Docker\", \"Kubernetes\", \"Terraform\", \"Linux\", \"CI/CD\"],\n  \"QA Engineer\": [\"Selenium\", \"Cypress\", \"Postman\", \"API Testing\", \"Jira\", \"SQL\"],\n  \"Product Manager\": [\"Agile\", \"Roadmapping\", \"Analytics\", \"Stakeholder Management\", \"User Stories\"],\n  \"Business Analyst\": [\"SQL\", \"Excel\", \"Power BI\", \"Requirements Gathering\", \"Process Mapping\"],\n  \"UI/UX Designer\": [\"Figma\", \"Wireframing\", \"Prototyping\", \"User Research\", \"Accessibility\"],\n  \"AI Automation Engineer\": [\"n8n\", \"Python\", \"APIs\", \"LLMs\", \"RAG\", \"Vector Databases\"]\n};\n\nconst universities = [\n  \"Universitat Politècnica de Catalunya (UPC)\",\n  \"Universidad Complutense de Madrid\",\n  \"Universitat de Barcelona\",\n  \"Pompeu Fabra University\",\n  \"University of Lisbon\",\n  \"Technical University of Munich\",\n  \"Sorbonne University\",\n  \"University of Amsterdam\",\n  \"Trinity College Dublin\"\n];\n\nconst i = Math.max(1, Math.min(Number($json.cv_index || 1), 30));\n\nconst role = roles[(i - 1) % roles.length];\n\nreturn [\n  {\n    json: {\n      candidate_id: `candidate_${String(i).padStart(2, \"0\")}`,\n      role,\n      seniority: seniorities[i % seniorities.length],\n      location: locations[i % locations.length],\n      languages_target: languageSets[i % languageSets.length],\n      target_skills: targetSkills[role],\n      preferred_university: universities[i % universities.length],\n      years_experience_target:\n        (i % 3) +\n        (seniorities[i % seniorities.length] === \"Senior\"\n          ? 6\n          : seniorities[i % seniorities.length] === \"Mid-level\"\n          ? 3\n          : 1)\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        -112
+      ],
+      "id": "946bf933-7dff-41fa-963b-250102214363",
+      "name": "Build Candidate Targets "
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-goog-api-key",
+              "value": "YOUR_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"systemInstruction\": {\n    \"parts\": [\n      {\n        \"text\": \"You generate realistic synthetic resume data for a CV screening prototype. Return only valid JSON that matches the schema exactly. Do not wrap the response in markdown.\"\n      }\n    ]\n  },\n  \"contents\": [\n    {\n      \"parts\": [\n        {\n          \"text\": \"Generate one fake but realistic CV profile.\\n\\nRequirements:\\n- candidate_id: {{$json.candidate_id}}\\n- role: {{$json.role}}\\n- seniority: {{$json.seniority}}\\n- location: {{$json.location}}\\n- languages must include: {{$json.languages_target}}\\n- preferred university can be: {{$json.preferred_university}}\\n- target years of experience: {{$json.years_experience_target}}\\n- include several of these skills: {{$json.target_skills}}\\n\\nRules:\\n- This is synthetic data only.\\n- Make the profile realistic and internally consistent.\\n- Use role-specific work experience bullets.\\n- Use a European-style CV tone.\\n- No real people.\\n- Return JSON only.\"\n        }\n      ]\n    }\n  ],\n  \"generationConfig\": {\n    \"responseMimeType\": \"application/json\",\n    \"responseSchema\": {\n      \"type\": \"OBJECT\",\n      \"properties\": {\n        \"candidate_id\": { \"type\": \"STRING\" },\n        \"full_name\": { \"type\": \"STRING\" },\n        \"title\": { \"type\": \"STRING\" },\n        \"email\": { \"type\": \"STRING\" },\n        \"phone\": { \"type\": \"STRING\" },\n        \"linkedin\": { \"type\": \"STRING\" },\n        \"location\": { \"type\": \"STRING\" },\n        \"summary\": { \"type\": \"STRING\" },\n        \"skills\": {\n          \"type\": \"ARRAY\",\n          \"items\": { \"type\": \"STRING\" }\n        },\n        \"languages\": {\n          \"type\": \"ARRAY\",\n          \"items\": { \"type\": \"STRING\" }\n        },\n        \"work_experience\": {\n          \"type\": \"ARRAY\",\n          \"items\": {\n            \"type\": \"OBJECT\",\n            \"properties\": {\n              \"job_title\": { \"type\": \"STRING\" },\n              \"company\": { \"type\": \"STRING\" },\n              \"start_date\": { \"type\": \"STRING\" },\n              \"end_date\": { \"type\": \"STRING\" },\n              \"bullets\": {\n                \"type\": \"ARRAY\",\n                \"items\": { \"type\": \"STRING\" }\n              }\n            },\n            \"required\": [\"job_title\", \"company\", \"start_date\", \"end_date\", \"bullets\"]\n          }\n        },\n        \"education\": {\n          \"type\": \"ARRAY\",\n          \"items\": {\n            \"type\": \"OBJECT\",\n            \"properties\": {\n              \"degree\": { \"type\": \"STRING\" },\n              \"institution\": { \"type\": \"STRING\" },\n              \"graduation_year\": { \"type\": \"STRING\" }\n            },\n            \"required\": [\"degree\", \"institution\", \"graduation_year\"]\n          }\n        },\n        \"certifications\": {\n          \"type\": \"ARRAY\",\n          \"items\": { \"type\": \"STRING\" }\n        },\n        \"photo_prompt\": { \"type\": \"STRING\" }\n      },\n      \"required\": [\n        \"candidate_id\",\n        \"full_name\",\n        \"title\",\n        \"email\",\n        \"phone\",\n        \"linkedin\",\n        \"location\",\n        \"summary\",\n        \"skills\",\n        \"languages\",\n        \"work_experience\",\n        \"education\",\n        \"certifications\",\n        \"photo_prompt\"\n      ]\n    }\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        304,
+        -112
+      ],
+      "id": "d1483b0b-1835-4479-b86a-1c55da1faac3",
+      "name": "Generate Candidate JSON (LLM) "
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.candidates?.[0]?.content?.parts?.[0]?.text || \"\";\n\nif (!raw) {\n  return [{\n    json: {\n      valid: false,\n      error: \"No text found in Gemini response\",\n      raw_output: $json\n    }\n  }];\n}\n\nlet cleaned = raw.trim();\n\n// Remove markdown code fences if Gemini added them\nif (cleaned.startsWith(\"```json\")) {\n  cleaned = cleaned.replace(/^```json\\s*/i, \"\").replace(/\\s*```$/, \"\");\n} else if (cleaned.startsWith(\"```\")) {\n  cleaned = cleaned.replace(/^```\\s*/i, \"\").replace(/\\s*```$/, \"\");\n}\n\nlet candidate;\n\ntry {\n  candidate = JSON.parse(cleaned);\n} catch (e) {\n  return [{\n    json: {\n      valid: false,\n      error: `Invalid JSON from LLM: ${e.message}`,\n      raw_output: raw\n    }\n  }];\n}\n\n// normalize fields\ncandidate.candidate_id = candidate.candidate_id || \"unknown_candidate\";\ncandidate.title = candidate.title || \"\";\ncandidate.location = candidate.location || \"\";\ncandidate.skills = Array.isArray(candidate.skills) ? candidate.skills : [];\ncandidate.languages = Array.isArray(candidate.languages) ? candidate.languages : [];\ncandidate.work_experience = Array.isArray(candidate.work_experience) ? candidate.work_experience : [];\ncandidate.education = Array.isArray(candidate.education) ? candidate.education : [];\ncandidate.certifications = Array.isArray(candidate.certifications) ? candidate.certifications : [];\n\nconst textBlob = JSON.stringify(candidate).toLowerCase();\n\ncandidate.tags = {\n  has_python: textBlob.includes(\"python\"),\n  has_n8n: textBlob.includes(\"n8n\"),\n  has_aws: textBlob.includes(\"aws\"),\n  has_upc:\n    textBlob.includes(\"universitat politècnica de catalunya\") ||\n    textBlob.includes(\"(upc)\") ||\n    textBlob.includes(\"upc\")\n};\n\ncandidate.file_base_name =\n  `${candidate.candidate_id}_${(candidate.full_name || \"candidate\")}`\n    .replace(/[^a-zA-Z0-9]/g, \"_\");\n\ncandidate.valid = true;\n\nreturn [{ json: candidate }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        -96
+      ],
+      "id": "132e0ba7-921a-4edb-b8d9-e7cb0478729d",
+      "name": "Validate & Normalize Candidate"
+    },
+    {
+      "parameters": {
+        "jsCode": "const candidate = $items(\"Validate & Normalize Candidate\", 0, 0)[0].json;\nconst msg = $json.choices?.[0]?.message;\n\nlet photoDataBase64 = null;\n\n// Case 1: content is a plain string data URL\nif (typeof msg?.content === \"string\" && msg.content.startsWith(\"data:image/\")) {\n  photoDataBase64 = msg.content.split(\",\")[1];\n}\n\n// Case 2: content is an array with image_url/url fields\nif (!photoDataBase64 && Array.isArray(msg?.content)) {\n  for (const part of msg.content) {\n    const url = part?.image_url?.url || part?.url || null;\n    if (typeof url === \"string\" && url.startsWith(\"data:image/\")) {\n      photoDataBase64 = url.split(\",\")[1];\n      break;\n    }\n  }\n}\n\nreturn [{\n  json: {\n    ...candidate,\n    photo_data_base64: photoDataBase64 || null\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        784,
+        64
+      ],
+      "id": "3caa2291-0b98-4534-ae3a-76228106364b",
+      "name": "Extract Profile Image  "
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $json;\n\nconst photoUrl = c.photo_data_base64\n  ? `data:image/png;base64,${c.photo_data_base64}`\n  : \"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNDAiIGhlaWdodD0iMTgwIj48cmVjdCB3aWR0aD0iMTQwIiBoZWlnaHQ9IjE4MCIgZmlsbD0iI2VlZWVlZSIgc3Ryb2tlPSIjY2NjY2NjIi8+PHRleHQgeD0iNzAiIHk9IjkwIiBmb250LXNpemU9IjE2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjNjY2Ij5Qcm9maWxlPC90ZXh0Pjwvc3ZnPg==\";\n\nconst expHtml = (c.work_experience || []).map(job => `\n  <div class=\"section-item\">\n    <div class=\"job-header\">\n      <div><strong>${job.job_title || \"\"}</strong> — ${job.company || \"\"}</div>\n      <div>${job.start_date || \"\"} - ${job.end_date || \"\"}</div>\n    </div>\n    <ul>\n      ${(job.bullets || []).map(b => `<li>${b}</li>`).join(\"\")}\n    </ul>\n  </div>\n`).join(\"\");\n\nconst eduHtml = (c.education || []).map(edu => `\n  <div class=\"section-item\">\n    <strong>${edu.degree || \"\"}</strong><br/>\n    ${edu.institution || \"\"} (${edu.graduation_year || \"\"})\n  </div>\n`).join(\"\");\n\nconst certHtml = (c.certifications || []).map(cert => `<li>${cert}</li>`).join(\"\");\nconst skillsHtml = (c.skills || []).map(skill => `<span class=\"chip\">${skill}</span>`).join(\"\");\nconst langHtml = (c.languages || []).map(lang => `<span class=\"chip\">${lang}</span>`).join(\"\");\n\nconst html = `\n<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <title>${c.full_name} - CV</title>\n  <style>\n    body { font-family: Arial, sans-serif; color: #222; margin: 0; padding: 0; }\n    .page { padding: 32px; }\n    .header { display: flex; gap: 24px; align-items: flex-start; margin-bottom: 24px; }\n    .photo { width: 140px; height: 180px; object-fit: cover; border-radius: 8px; border: 1px solid #ccc; }\n    .name { font-size: 30px; font-weight: bold; margin-bottom: 6px; }\n    .title { font-size: 18px; color: #555; margin-bottom: 10px; }\n    .meta { font-size: 13px; line-height: 1.6; }\n    .section { margin-top: 22px; }\n    .section h2 { font-size: 16px; border-bottom: 1px solid #ddd; padding-bottom: 6px; margin-bottom: 10px; }\n    .section-item { margin-bottom: 12px; }\n    .job-header { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; }\n    .chip { display: inline-block; padding: 5px 10px; margin: 4px 6px 0 0; background: #f1f1f1; border-radius: 999px; font-size: 12px; }\n    ul { margin-top: 8px; }\n    li { margin-bottom: 6px; }\n  </style>\n</head>\n<body>\n  <div class=\"page\">\n    <div class=\"header\">\n      <img class=\"photo\" src=\"${photoUrl}\" alt=\"Profile Photo\">\n      <div>\n        <div class=\"name\">${c.full_name || \"\"}</div>\n        <div class=\"title\">${c.title || \"\"}</div>\n        <div class=\"meta\">\n          ${c.email || \"\"}<br/>\n          ${c.phone || \"\"}<br/>\n          ${c.location || \"\"}<br/>\n          ${c.linkedin || \"\"}\n        </div>\n      </div>\n    </div>\n\n    <div class=\"section\">\n      <h2>Professional Summary</h2>\n      <div>${c.summary || \"\"}</div>\n    </div>\n\n    <div class=\"section\">\n      <h2>Skills</h2>\n      <div>${skillsHtml}</div>\n    </div>\n\n    <div class=\"section\">\n      <h2>Languages</h2>\n      <div>${langHtml}</div>\n    </div>\n\n    <div class=\"section\">\n      <h2>Work Experience</h2>\n      ${expHtml}\n    </div>\n\n    <div class=\"section\">\n      <h2>Education</h2>\n      ${eduHtml}\n    </div>\n\n    <div class=\"section\">\n      <h2>Certifications</h2>\n      <ul>${certHtml}</ul>\n    </div>\n  </div>\n</body>\n</html>\n`;\n\nreturn [{\n  json: {\n    ...c,\n    html\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        928,
+        -128
+      ],
+      "id": "f33cfb45-6e59-4eae-b3b0-92f287c21ade",
+      "name": "Render CV HTML"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.html2pdf.app/v1/generate",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "html",
+              "value": "={{$json.html}}"
+            },
+            {
+              "name": "apiKey",
+              "value": "YOUR_API_KEY"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1072,
+        -96
+      ],
+      "id": "3784e2fb-24b8-4bd9-830b-0f4b98fda68c",
+      "name": "Convert HTML to PDF  "
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "YOUR_API_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"openai/gpt-5-image\",\n  \"modalities\": [\"image\", \"text\"],\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Professional LinkedIn-style headshot of a fictional candidate named {{$json.full_name}}, {{$json.title}}, neutral background, business attire, centered portrait, soft studio lighting, realistic.\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        352,
+        176
+      ],
+      "id": "f2c0df0f-e705-4630-9dc9-7fea517f504e",
+      "name": "Generate Profile Image (Optional)  "
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Set Candidate Index ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Candidate Index ": {
+      "main": [
+        [
+          {
+            "node": "Build Candidate Targets ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Candidate Targets ": {
+      "main": [
+        [
+          {
+            "node": "Generate Candidate JSON (LLM) ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Candidate JSON (LLM) ": {
+      "main": [
+        [
+          {
+            "node": "Validate & Normalize Candidate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Normalize Candidate": {
+      "main": [
+        [
+          {
+            "node": "Extract Profile Image  ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Profile Image  ": {
+      "main": [
+        [
+          {
+            "node": "Render CV HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render CV HTML": {
+      "main": [
+        [
+          {
+            "node": "Convert HTML to PDF  ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert HTML to PDF  ": {
+      "main": [
+        []
+      ]
+    },
+    "Generate Profile Image (Optional)  ": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "6be35f6f-df0c-4b5c-8915-38fd4e32ad85",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d3c0a64e0e7c2a0416eb2ce30364e0e81e0ba8d3b76ada636fc99d098a51a55f"
+  },
+  "id": "Ncc7ahKy5ino8Uvj",
+  "tags": []
+}
